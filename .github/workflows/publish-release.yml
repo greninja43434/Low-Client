@@ -39,7 +39,11 @@ jobs:
       - name: Download and verify installer
         run: |
           set -euo pipefail
-          curl -fL --retry 4 --retry-delay 3 -o "$RUNNER_TEMP/$ASSET_NAME" "$ASSET_URL"
+          COOKIES="$RUNNER_TEMP/cookies.txt"
+          SOURCE="$RUNNER_TEMP/installer-download.zip"
+          curl -sS -c "$COOKIES" -b "$COOKIES" -o /dev/null "$ASSET_URL" || true
+          curl -fsSL -c "$COOKIES" -b "$COOKIES" --retry 4 --retry-delay 3 -o "$SOURCE" "$ASSET_URL"
+          mv "$SOURCE" "$RUNNER_TEMP/$ASSET_NAME"
           echo "$EXPECTED_SHA256  $RUNNER_TEMP/$ASSET_NAME" | sha256sum -c -
       - name: Create GitHub release
         env:
