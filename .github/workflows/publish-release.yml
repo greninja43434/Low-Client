@@ -1,0 +1,54 @@
+name: Publish release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version without the v (for example 1.1.0)"
+        required: true
+      title:
+        description: "Release title"
+        required: true
+      notes:
+        description: "Release notes (Markdown)"
+        required: true
+      asset_url:
+        description: "Public URL of the installer"
+        required: true
+      asset_name:
+        description: "Installer file name (for example LOW-CLIENT-Setup-1.1.0.exe)"
+        required: true
+      sha256:
+        description: "SHA-256 of the installer"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
+      TITLE: ${{ inputs.title }}
+      NOTES: ${{ inputs.notes }}
+      ASSET_URL: ${{ inputs.asset_url }}
+      ASSET_NAME: ${{ inputs.asset_name }}
+      EXPECTED_SHA256: ${{ inputs.sha256 }}
+    steps:
+      - name: Download and verify installer
+        run: |
+          set -euo pipefail
+          curl -fL --retry 4 --retry-delay 3 -o "$RUNNER_TEMP/$ASSET_NAME" "$ASSET_URL"
+          echo "$EXPECTED_SHA256  $RUNNER_TEMP/$ASSET_NAME" | sha256sum -c -
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$NOTES" > "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" "$RUNNER_TEMP/$ASSET_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$TITLE" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --latest
